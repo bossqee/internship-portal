@@ -7,14 +7,23 @@ async function main() {
   const schemaPath = path.resolve(__dirname, '../../../docs/schema.sql');
   const sql = await fs.readFile(schemaPath, 'utf8');
 
-  const conn = await mysql.createConnection({
+  const connConfig = {
     host: config.db.host,
     port: config.db.port,
     user: config.db.user,
     password: config.db.password,
     charset: 'utf8mb4',
     multipleStatements: true,
-  });
+  };
+
+  if (config.db.ssl) {
+    connConfig.ssl = {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: config.db.sslRejectUnauthorized,
+    };
+  }
+
+  const conn = await mysql.createConnection(connConfig);
 
   try {
     await conn.query(sql);
