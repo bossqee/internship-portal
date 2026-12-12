@@ -328,13 +328,13 @@ function AdminDashboardContent() {
                   สถานประกอบการรอยืนยันตัวตน ({unverifiedCompanies.length} แห่ง)
                 </h2>
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {unverifiedCompanies.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#CBD5E1]/80 bg-[#F4F8F7]/60 p-3.5 text-sm"
+                    className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[#CBD5E1]/80 bg-[#F4F8F7]/60 p-3.5 text-sm"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold text-[#0F172A]">{c.company_name}</p>
                       <p className="text-xs text-[#64748B]">
                         จ.{c.province} • ผู้ติดต่อ: {c.contact_person}
@@ -356,7 +356,7 @@ function AdminDashboardContent() {
             </section>
           ) : null}
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section className="space-y-4 rounded-2xl border border-[#CBD5E1]/80 bg-white p-5 shadow-sm">
               <h2 className="font-display text-lg font-semibold text-[#006B5E]">
                 จัดการสาขาวิชา ({departments.length})

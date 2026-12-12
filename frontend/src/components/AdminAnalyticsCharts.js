@@ -70,7 +70,7 @@ function StatusDonutChart({ byStatus = [] }) {
       {grandTotal === 0 ? (
         <p className="py-12 text-center text-sm text-[#64748B]">ยังไม่มีข้อมูลคำขอฝึกงานในระบบ</p>
       ) : (
-        <div className="mt-4 grid items-center gap-5 sm:grid-cols-12">
+        <div className="mt-4 grid grid-cols-1 items-center gap-5 sm:grid-cols-12">
           <div className="relative mx-auto flex h-44 w-44 items-center justify-center sm:col-span-5">
             <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" role="img" aria-label="แผนภูมิโดนัทสถานะคำขอฝึกงาน">
               <circle cx="80" cy="80" r={radius} fill="none" stroke="#EDF5F3" strokeWidth="22" />
@@ -102,7 +102,7 @@ function StatusDonutChart({ byStatus = [] }) {
             </div>
           </div>
 
-          <div className="space-y-2 sm:col-span-7">
+          <div className="min-w-0 space-y-2 sm:col-span-7">
             {segments.map((seg) => (
               <div
                 key={seg.status}
@@ -169,7 +169,7 @@ function DepartmentSlotsBarChart({ postingDepts = [] }) {
         <p className="py-12 text-center text-sm text-[#64748B]">ยังไม่มีประกาศเปิดรับสมัคร</p>
       ) : (
         <>
-          <div className="mt-5 flex h-44 items-end gap-2 border-b border-slate-200 pb-2 pt-4">
+          <div className="mt-5 flex h-44 items-end gap-1 border-b border-slate-200 pb-2 pt-4 sm:gap-2">
             {topDepts.map((d) => {
               const openH = Math.max(6, Math.round((Number(d.open_slots || 0) / maxSlots) * 100));
               const filledH =
@@ -183,7 +183,7 @@ function DepartmentSlotsBarChart({ postingDepts = [] }) {
                   type="button"
                   onMouseEnter={() => setHoveredCode(d.code)}
                   onFocus={() => setHoveredCode(d.code)}
-                  className={`group flex h-full flex-1 flex-col items-center justify-end gap-1 rounded-t-xl px-1 pt-1 transition-colors ${
+                  className={`group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-t-xl px-0.5 pt-1 transition-colors sm:px-1 ${
                     isSelected ? 'bg-[#EDF5F3]' : 'hover:bg-[#F4F8F7]'
                   }`}
                 >
@@ -236,7 +236,7 @@ function DepartmentConversionChart({ byDepartment = [] }) {
   const maxApps = Math.max(1, ...rows.map((r) => Number(r.total_applications || 0)));
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-2xl border border-[#CBD5E1]/80 bg-white p-5 shadow-sm">
+    <div className="flex h-full min-w-0 flex-col justify-between rounded-2xl border border-[#CBD5E1]/80 bg-white p-5 shadow-sm">
       <div>
         <h3 className="font-display flex items-center gap-2 text-base font-semibold text-[#0F172A]">
           <TrendingUp className="h-4 w-4 text-[#006B5E]" />
@@ -257,7 +257,7 @@ function DepartmentConversionChart({ byDepartment = [] }) {
             return (
               <div key={row.department_id} className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-semibold text-[#0F172A]">
+                  <span className="min-w-0 truncate font-semibold text-[#0F172A]">
                     <span className="mr-1.5 font-mono text-[#006B5E]">{row.code}</span>
                     {row.department_name}
                   </span>
@@ -362,7 +362,7 @@ export default function AdminAnalyticsCharts({ summary, publicStats, companies =
     : publicStats?.by_department || [];
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <StatusDonutChart byStatus={summary?.by_status || []} />
       <DepartmentSlotsBarChart postingDepts={postingDepts} />
       <DepartmentConversionChart byDepartment={summary?.by_department || []} />

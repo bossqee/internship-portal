@@ -185,8 +185,8 @@ export default function HomePage() {
       <section className="relative overflow-hidden rounded-2xl border border-[#004D43]/25 bg-gradient-to-br from-[#006B5E] via-[#0F766E] to-[#003D35] p-6 text-white shadow-md sm:p-8">
         <div className="bg-blueprint-grid pointer-events-none absolute inset-0 opacity-70" />
 
-        <div className="relative z-10 grid gap-6 lg:grid-cols-12 lg:items-center">
-          <div className="lg:col-span-7">
+        <div className="relative z-10 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+          <div className="min-w-0 lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-xs font-medium text-[#CCFBF1]">
               <Sparkles className="h-3.5 w-3.5 text-[#FFEDD5]" />
               ระบบบริหารจัดการฝึกงานและทวิภาคีออนไลน์ • ภาคเรียน 2/2569
@@ -243,7 +243,7 @@ export default function HomePage() {
           </div>
 
           {/* Right Live Status Summary Card */}
-          <div className="lg:col-span-5">
+          <div className="min-w-0 lg:col-span-5">
             <div className="rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-md">
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
                 <p className="font-display text-sm font-semibold text-white">สถานะระบบทวิภาคี • ภาคเรียน 2/2569</p>
@@ -301,7 +301,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <Effects fade slide={{ direction: 'up', offset: 14 }} inView inViewOnce holdDelay={50} className="h-full">
             {kpiCards.map((card, idx) => {
               const Icon = card.icon;
@@ -341,7 +341,7 @@ export default function HomePage() {
 
       {/* 14 Real Departments Interactive Board */}
       <Effect fade slide={{ direction: 'up', offset: 14 }} inView inViewOnce>
-        <section className="rounded-2xl border border-[#CBD5E1]/80 bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-[#CBD5E1]/80 bg-white p-4 shadow-sm sm:p-6">
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -397,15 +397,15 @@ export default function HomePage() {
           </div>
 
           {loading && !stats ? (
-            <div className="mt-4 grid gap-2.5 md:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <Skeleton key={idx} className="h-16 w-full rounded-xl" />
               ))}
             </div>
           ) : (
-            <div className="mt-4 grid gap-2.5 md:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 md:grid-cols-2">
               {filteredDepartments.length === 0 ? (
-                <p className="col-span-2 py-6 text-center text-sm text-[#64748B]">
+                <p className="py-6 text-center text-sm text-[#64748B] md:col-span-2">
                   ไม่พบสาขาวิชาที่ตรงกับ &ldquo;{deptFilter}&rdquo;
                 </p>
               ) : (
@@ -416,11 +416,11 @@ export default function HomePage() {
                     <Link
                       key={dept.id || dept.code}
                       href={`/postings?departmentId=${dept.id}`}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-[#CBD5E1]/70 bg-[#F4F8F7]/60 px-4 py-3 transition-colors hover:border-[#006B5E]/50 hover:bg-[#EDF5F3]"
+                      className="group flex min-w-0 items-center justify-between gap-2.5 rounded-xl border border-[#CBD5E1]/70 bg-[#F4F8F7]/60 px-3 py-3 transition-colors hover:border-[#006B5E]/50 hover:bg-[#EDF5F3] sm:gap-3 sm:px-4"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-md bg-[#CCFBF1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#003D35]">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="shrink-0 rounded-md bg-[#CCFBF1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#003D35]">
                             {dept.code}
                           </span>
                           <span className="truncate text-sm font-semibold text-[#0F172A] group-hover:text-[#006B5E]">
@@ -460,7 +460,7 @@ export default function HomePage() {
           <p className="text-sm text-[#334155]">ครบทั้งการอนุมัติ 3 ด่าน และการลงนามเอกสาร PDF 3 ฉบับโดยไม่ต้องเดินทาง</p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Effects fade slide={{ direction: 'up', offset: 14 }} inView inViewOnce holdDelay={60} className="h-full">
             {WORKFLOW_STEPS.map((w) => {
               const Icon = w.icon;
@@ -501,14 +501,14 @@ export default function HomePage() {
         {loading && latestPostings.length === 0 ? (
           <CardGridSkeleton count={4} />
         ) : latestPostings.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {latestPostings.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#CBD5E1]/80 bg-white p-5 shadow-sm transition-colors hover:border-[#006B5E]/45"
+                className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#CBD5E1]/80 bg-white p-5 shadow-sm transition-colors hover:border-[#006B5E]/45"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-full bg-[#CCFBF1] px-3 py-0.5 text-xs font-semibold text-[#003D35]">
                       {item.department_name}
                     </span>
@@ -523,7 +523,7 @@ export default function HomePage() {
                     {item.work_location} ({item.province})
                   </p>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <span className="text-xs text-[#64748B]">
                     ภาคเรียน {item.semester}/{item.academic_year}
                   </span>
