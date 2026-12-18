@@ -2,6 +2,7 @@ const express = require('express');
 const { pool } = require('../config/db');
 const { sendOk, sendError } = require('../utils/response');
 const { authenticate, requireRoles } = require('../middleware/auth');
+const { sendPushToUsers } = require('../utils/webPush');
 
 const router = express.Router();
 
@@ -86,17 +87,26 @@ router.patch('/:id/verify', authenticate, requireRoles('dve_staff', 'admin'), as
       [isVerified ? 1 : 0, req.user.id, id]
     );
 
+    const notifTitle = isVerified
+      ? 'สถานประกอบการได้รับการยืนยันแล้ว'
+      : 'สถานะการยืนยันสถานประกอบการถูกปรับปรุง';
+    const notifMessage = isVerified
+      ? `บริษัท ${rows[0].company_name} ได้รับการยืนยันเรียบร้อยแล้ว สามารถลงประกาศรับสมัครฝึกงานได้ทันที`
+      : `สถานะการยืนยันของ ${rows[0].company_name} ถูกปิดชั่วคราว กรุณาติดต่อเจ้าหน้าที่ทวิภาคี`;
+
     await pool.query(
       `INSERT INTO notifications (user_id, title, message)
        VALUES (?, ?, ?)`,
-      [
-        rows[0].owner_user_id,
-        isVerified ? 'สถานประกอบการได้รับการยืนยันแล้ว' : 'สถานะการยืนยันสถานประกอบการถูกปรับปรุง',
-        isVerified
-          ? `บริษัท ${rows[0].company_name} ได้รับการยืนยันเรียบร้อยแล้ว สามารถลงประกาศรับสมัครฝึกงานได้ทันที`
-          : `สถานะการยืนยันของ ${rows[0].company_name} ถูกปิดชั่วคราว กรุณาติดต่อเจ้าหน้าที่ทวิภาคี`,
-      ]
+      [rows[0].owner_user_id, notifTitle, notifMessage]
     );
+
+    setImmediate(() => {
+      sendPushToUsers([Number(rows[0].owner_user_id)], {
+        title: notifTitle,
+        body: notifMessage,
+        url: '/company',
+      }).catch(() => {});
+    });
 
     return sendOk(res, { id, is_verified: isVerified });
   } catch (err) {

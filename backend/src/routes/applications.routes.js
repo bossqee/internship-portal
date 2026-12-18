@@ -4,6 +4,7 @@ const { sendOk, sendError } = require('../utils/response');
 const { authenticate, requireRoles } = require('../middleware/auth');
 const { getAuthorizedApplication } = require('../utils/applicationAccess');
 const { generateAllApplicationDocuments } = require('../utils/pdfGenerator');
+const { sendPushToUsers } = require('../utils/webPush');
 
 const router = express.Router();
 
@@ -23,6 +24,12 @@ async function notifyUsers(conn, userIds, title, message, relatedApplicationId) 
       `INSERT INTO notifications (user_id, title, message, related_application_id) VALUES (?, ?, ?, ?)`,
       [uid, title, message, relatedApplicationId]
     );
+  }
+  if (uniqueIds.length > 0) {
+    const targetUrl = relatedApplicationId ? `/applications/${relatedApplicationId}` : '/';
+    setImmediate(() => {
+      sendPushToUsers(uniqueIds, { title, body: message, url: targetUrl }).catch(() => {});
+    });
   }
 }
 
@@ -53,11 +60,11 @@ async function ensureBr01QuotaWhenReopening(conn, application) {
      WHERE student_user_id = ?
        AND academic_term_id = ?
        AND id <> ?
-       AND status IN ('DRAFT', 'PENDING_ADVISOR_PARENT', 'REVISION_REQUESTED', 'PENDING_COMPANY', 'PENDING_DVE')`,
+       AND status IN ('DRAFT', 'PENDING_ADVISOR_PARENT', 'REVISION_REQUESTED', 'PENDING_COMPANY', 'PENDING_DVE', 'APPROVED_COMPLETED')`,
     [application.student_user_id, application.academic_term_id, application.id]
   );
-  if (Number(activeRows[0].cnt) >= 3) {
-    const err = new Error('ไม่สามารถเปลี่ยนผลเป็นอนุมัติได้ เนื่องจากนักเรียนมีคำขอที่กำลังดำเนินการครบ 3 แห่งแล้ว (BR-01)');
+  if (Number(activeRows[0].cnt) >= 1) {
+    const err = new Error('ไม่สามารถเปลี่ยนผลเป็นอนุมัติได้ เนื่องจากนักเรียนมีคำขอที่กำลังดำเนินการอยู่แล้ว 1 แห่ง (BR-01)');
     err.status = 400;
     throw err;
   }
@@ -267,11 +274,11 @@ router.post('/', authenticate, requireRoles('student'), async (req, res, next) =
          FROM applications
          WHERE student_user_id = ?
            AND academic_term_id = ?
-           AND status IN ('DRAFT', 'PENDING_ADVISOR_PARENT', 'REVISION_REQUESTED', 'PENDING_COMPANY', 'PENDING_DVE')`,
+           AND status IN ('DRAFT', 'PENDING_ADVISOR_PARENT', 'REVISION_REQUESTED', 'PENDING_COMPANY', 'PENDING_DVE', 'APPROVED_COMPLETED')`,
         [req.user.id, posting.academic_term_id]
       );
-      if (Number(activeRows[0].cnt) >= 3) {
-        const err = new Error('คุณมีคำขอฝึกงานที่รอพิจารณาครบสูงสุด 3 แห่งในภาคเรียนนี้แล้ว (BR-01)');
+      if (Number(activeRows[0].cnt) >= 1) {
+        const err = new Error('คุณมีคำขอฝึกงานที่กำลังดำเนินการอยู่แล้ว 1 แห่ง (ยื่นได้ไม่จำกัดครั้ง แต่ยื่นค้างได้ทีละ 1 บริษัท)');
         err.status = 400;
         throw err;
       }

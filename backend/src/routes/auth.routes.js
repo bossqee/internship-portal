@@ -6,6 +6,7 @@ const { hashSecret, verifySecret } = require('../utils/crypto');
 const { sendOk, sendError } = require('../utils/response');
 const { authenticate } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimit');
+const { sendPushToUsers } = require('../utils/webPush');
 
 const router = express.Router();
 
@@ -208,12 +209,14 @@ router.post('/register-parent', authLimiter, async (req, res, next) => {
         `SELECT advisor_user_id FROM classrooms WHERE id = ? LIMIT 1`,
         [student.classroom_id]
       );
+      let advisorUserId = null;
       if (classroomRows.length && classroomRows[0].advisor_user_id) {
+        advisorUserId = Number(classroomRows[0].advisor_user_id);
         await conn.query(
           `INSERT INTO notifications (user_id, title, message)
            VALUES (?, 'มีผู้ปกครองลงทะเบียนรอยืนยัน', ?)`,
           [
-            classroomRows[0].advisor_user_id,
+            advisorUserId,
             `ผู้ปกครอง ${fullName} (${phone}) ลงทะเบียนเชื่อมกับนักเรียน ${student.full_name} กรุณาตรวจสอบและยืนยัน`,
           ]
         );
@@ -223,10 +226,30 @@ router.post('/register-parent', authLimiter, async (req, res, next) => {
         parent_user_id: Number(parentUserId),
         student_parent_id: Number(relInsert.insertId),
         verification_status: 'PENDING_VERIFY',
+        advisorUserId,
+        studentFullName: student.full_name,
       };
     });
 
-    return sendOk(res, result, 201);
+    if (result.advisorUserId) {
+      setImmediate(() => {
+        sendPushToUsers([result.advisorUserId], {
+          title: 'มีผู้ปกครองลงทะเบียนรอยืนยัน',
+          body: `ผู้ปกครอง ${fullName} (${phone}) ลงทะเบียนเชื่อมกับนักเรียน ${result.studentFullName} กรุณาตรวจสอบและยืนยัน`,
+          url: '/advisor',
+        }).catch(() => {});
+      });
+    }
+
+    return sendOk(
+      res,
+      {
+        parent_user_id: result.parent_user_id,
+        student_parent_id: result.student_parent_id,
+        verification_status: result.verification_status,
+      },
+      201
+    );
   } catch (err) {
     return next(err);
   }

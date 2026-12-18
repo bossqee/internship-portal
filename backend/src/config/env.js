@@ -38,6 +38,11 @@ const config = {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
   nationalIdEncKey: process.env.NATIONAL_ID_ENC_KEY || DEFAULT_ENC_KEY,
+  webPush: {
+    publicKey: process.env.VAPID_PUBLIC_KEY || '',
+    privateKey: process.env.VAPID_PRIVATE_KEY || '',
+    subject: process.env.VAPID_SUBJECT || 'mailto:dve@ctc.ac.th',
+  },
   storage: {
     driver: process.env.STORAGE_DRIVER || 'local',
     localUploadDir: process.env.LOCAL_UPLOAD_DIR

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { spring, useTempoTransition } from '@animate-ui/react/utils/motion';
 import {
+  BellRing,
   ChevronDown,
   CheckCheck,
   LayoutDashboard,
@@ -29,6 +30,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/lib/auth-context';
 import { apiFetch } from '@/lib/api';
+import { getPushStatus, subscribeToPush, unsubscribeFromPush } from '@/lib/push';
 import { ROLE_META } from '@/lib/constants';
 
 export default function Navbar() {
@@ -38,6 +40,8 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [pushState, setPushState] = useState({ supported: false, permission: 'default', subscribed: false });
+  const [pushBusy, setPushBusy] = useState(false);
   const highlightTransition = useTempoTransition(spring.highlight);
 
   const fetchNotifications = useCallback(
@@ -61,7 +65,58 @@ export default function Navbar() {
 
   useEffect(() => {
     fetchNotifications(false);
-  }, [fetchNotifications]);
+    if (user) {
+      getPushStatus().then(setPushState).catch(() => {});
+    }
+  }, [fetchNotifications, user]);
+
+  async function refreshPushStatus() {
+    const next = await getPushStatus();
+    setPushState(next);
+  }
+
+  async function handleEnablePush() {
+    setPushBusy(true);
+    try {
+      await subscribeToPush();
+      await refreshPushStatus();
+      snackbar.success('เปิดแจ้งเตือนบนหน้าจอเรียบร้อยแล้ว');
+    } catch (err) {
+      await refreshPushStatus();
+      snackbar.error(err.message || 'ไม่สามารถเปิดแจ้งเตือนได้');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleDisablePush() {
+    setPushBusy(true);
+    try {
+      await unsubscribeFromPush();
+      await refreshPushStatus();
+      snackbar.info('ปิดการแจ้งเตือนบนอุปกรณ์นี้แล้ว');
+    } catch (err) {
+      snackbar.error(err.message || 'ไม่สามารถปิดแจ้งเตือนได้');
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleTestPush() {
+    setPushBusy(true);
+    try {
+      const res = await apiFetch('/api/notifications/test', { method: 'POST' });
+      if (res?.sent > 0) {
+        snackbar.success('ส่งแจ้งเตือนทดสอบแล้ว กรุณาดูที่หน้าจอ');
+      } else {
+        snackbar.warning('ไม่พบการเชื่อมต่อแจ้งเตือนบนอุปกรณ์นี้');
+      }
+    } catch (err) {
+      snackbar.error(err.message || 'ส่งแจ้งเตือนทดสอบไม่สำเร็จ');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
   const roleInfo = user ? ROLE_META[user.role] : null;
@@ -145,7 +200,14 @@ export default function Navbar() {
 
         <div className="flex items-center gap-2">
           {user ? (
-            <DropdownMenu onOpenChange={(open) => open && fetchNotifications(true)}>
+            <DropdownMenu
+              onOpenChange={(open) => {
+                if (open) {
+                  fetchNotifications(true);
+                  refreshPushStatus();
+                }
+              }}
+            >
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
@@ -202,6 +264,54 @@ export default function Navbar() {
                         <span className="font-mono text-[10px] text-[#64748B]">{n.created_at}</span>
                       </DropdownMenuItem>
                     ))
+                  )}
+                </div>
+
+                {/* Web Push Bar */}
+                <div className="border-t border-slate-100 bg-[#F4F8F7]/80 px-3.5 py-2.5">
+                  {!pushState.supported ? (
+                    <p className="text-[11px] text-[#64748B]">
+                      เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนบนหน้าจอ
+                    </p>
+                  ) : pushState.permission === 'denied' ? (
+                    <p className="text-[11px] text-[#B45309]">
+                      ถูกบล็อกแจ้งเตือน — กรุณาเปิดสิทธิ์ในการตั้งค่าไซต์ของเบราว์เซอร์
+                    </p>
+                  ) : pushState.subscribed ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#006B5E]">
+                        <BellRing className="h-3.5 w-3.5" />
+                        แจ้งเตือนบนอุปกรณ์: เปิดอยู่
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={pushBusy}
+                          onClick={handleTestPush}
+                          className="rounded-lg border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#006B5E] hover:bg-[#EDF5F3] disabled:opacity-50"
+                        >
+                          ทดสอบ
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pushBusy}
+                          onClick={handleDisablePush}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#64748B] hover:bg-slate-100 disabled:opacity-50"
+                        >
+                          ปิด
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={pushBusy}
+                      onClick={handleEnablePush}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#006B5E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#008575] disabled:opacity-60"
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      <span>{pushBusy ? 'กำลังเปิดใช้งาน...' : 'เปิดแจ้งเตือนบนหน้าจอ (คอม/มือถือ)'}</span>
+                    </button>
                   )}
                 </div>
               </DropdownMenuContent>

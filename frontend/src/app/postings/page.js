@@ -8,6 +8,7 @@ import { ActionButton, ActionLink } from '@/components/ui/action-button';
 import { CardGridSkeleton } from '@/components/ui/loading-skeleton';
 import { apiFetch } from '@/lib/api';
 import DepartmentCombobox from '@/components/DepartmentCombobox';
+import ProvinceCombobox from '@/components/ProvinceCombobox';
 
 const QUICK_CHIPS = [
   { key: 'all', label: 'ทั้งหมด' },
@@ -123,23 +124,27 @@ function PostingsContent() {
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="ชื่อตำแหน่ง / บริษัท / พื้นที่"
+              placeholder="ตำแหน่ง / บริษัท / จังหวัด / สาขา"
               className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white pl-10 pr-3 text-sm text-[#0F172A] placeholder:text-[#64748B]"
             />
           </div>
           <DepartmentCombobox
             departments={departments}
             value={departmentId}
-            onChange={(val) => setDepartmentId(val)}
+            onChange={(val) => {
+              setDepartmentId(val);
+              loadPostings({ q: q.trim(), departmentId: val, province: province.trim() });
+            }}
             allowAll
             allLabel="ทุกสาขาวิชา (14 สาขา)"
           />
-          <input
-            type="text"
+          <ProvinceCombobox
             value={province}
-            onChange={(e) => setProvince(e.target.value)}
-            placeholder="จังหวัด (เช่น ชลบุรี)"
-            className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3.5 text-sm text-[#0F172A] placeholder:text-[#64748B]"
+            onChange={(val) => {
+              setProvince(val);
+              loadPostings({ q: q.trim(), departmentId, province: val });
+            }}
+            allowAll
           />
           <ActionButton type="submit" variant="primary" size="md" loading={loading} className="w-full">
             ค้นหาประกาศ

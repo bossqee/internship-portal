@@ -7,6 +7,16 @@ const router = express.Router();
 
 const ALLOWED_STATUSES = ['DRAFT', 'OPEN', 'CLOSED'];
 
+function normalizeSearchTerm(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+  if (['กทม', 'กทม.', 'bkk', 'bangkok'].includes(lower)) {
+    return 'กรุงเทพ';
+  }
+  return trimmed;
+}
+
 router.get('/', async (req, res, next) => {
   try {
     const conditions = ["c.is_verified = 1", "p.status = 'OPEN'"];
@@ -21,13 +31,21 @@ router.get('/', async (req, res, next) => {
       params.push(Number(req.query.departmentId));
     }
     if (req.query.province) {
-      conditions.push('c.province = ?');
-      params.push(String(req.query.province).trim());
+      const prov = normalizeSearchTerm(req.query.province);
+      if (prov) {
+        conditions.push('c.province LIKE ?');
+        params.push(`%${prov}%`);
+      }
     }
     if (req.query.q) {
-      const kw = `%${String(req.query.q).trim()}%`;
-      conditions.push('(p.title LIKE ? OR c.company_name LIKE ? OR p.work_location LIKE ?)');
-      params.push(kw, kw, kw);
+      const normalizedQ = normalizeSearchTerm(req.query.q);
+      if (normalizedQ) {
+        const kw = `%${normalizedQ}%`;
+        conditions.push(
+          '(p.title LIKE ? OR c.company_name LIKE ? OR p.work_location LIKE ? OR c.province LIKE ? OR d.name_th LIKE ? OR p.description LIKE ?)'
+        );
+        params.push(kw, kw, kw, kw, kw, kw);
+      }
     }
 
     const [rows] = await pool.query(

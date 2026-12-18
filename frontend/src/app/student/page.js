@@ -80,7 +80,7 @@ function StudentDashboardContent() {
     () => applications.filter((a) => !['REJECTED', 'CANCELLED'].includes(a.status)).length,
     [applications]
   );
-  const remainingQuota = Math.max(0, 3 - activeAppsCount);
+  const remainingQuota = Math.max(0, 1 - activeAppsCount);
 
   async function saveProfile(e) {
     e.preventDefault();
@@ -199,9 +199,9 @@ function StudentDashboardContent() {
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-center backdrop-blur">
-              <p className="text-[11px] text-[#CCFBF1]">สิทธิ์ยื่นคำขอคงเหลือ</p>
+              <p className="text-[11px] text-[#CCFBF1]">สิทธิ์ยื่นพร้อมกันคงเหลือ</p>
               <p className="font-display text-lg font-bold">
-                <SlidingNumber number={remainingQuota} /> / 3 แห่ง
+                <SlidingNumber number={remainingQuota} /> / 1 แห่ง
               </p>
             </div>
             <ActionLink href="/postings" variant="tertiary" size="lg">
@@ -224,7 +224,7 @@ function StudentDashboardContent() {
             คำขอฝึกงานที่ยื่นไว้ (<CountingNumber number={applications.length} /> รายการ)
           </h2>
           <span className="rounded-full bg-[#EDF5F3] px-3 py-0.5 font-mono text-xs font-semibold text-[#003D35]">
-            BR-01: สูงสุด 3 แห่ง/ภาคเรียน
+            BR-01: ยื่นได้ไม่จำกัด (ทีละ 1 บริษัท)
           </span>
         </div>
         <ApplicationList
