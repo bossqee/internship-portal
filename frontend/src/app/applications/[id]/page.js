@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileText,
   Lock,
@@ -176,6 +177,7 @@ function ApplicationDetailContent() {
   const [actionMsg, setActionMsg] = useState('');
   const [actionErr, setActionErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pdfBusyKey, setPdfBusyKey] = useState('');
   const [editingDecision, setEditingDecision] = useState(false);
 
   const [basicForm, setBasicForm] = useState({
@@ -343,21 +345,67 @@ function ApplicationDetailContent() {
     }
   }
 
-  async function handleOpenPdf(docId) {
+  async function handlePdfAction(doc, mode = 'open') {
+    const key = `${doc.id}:${mode}`;
+    setPdfBusyKey(key);
     setActionErr('');
+
+    const previewTab = mode === 'open' ? window.open('', '_blank') : null;
+    if (previewTab) {
+      previewTab.opener = null;
+    }
+
     try {
       const token = getStoredToken();
-      const res = await fetch(`${API_BASE}/api/documents/${docId}/pdf`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const query = mode === 'download' ? '?download=1' : '';
+      const res = await fetch(`${API_BASE}/api/documents/${doc.id}/pdf${query}`, { headers });
       if (!res.ok) {
-        throw new Error('ไม่สามารถเปิดไฟล์เอกสาร PDF ได้');
+        let message = 'ไม่สามารถเปิดไฟล์เอกสาร PDF ได้';
+        try {
+          const payload = await res.json();
+          if (payload?.error?.message) {
+            message = payload.error.message;
+          }
+        } catch (_err) {}
+        throw new Error(message);
       }
+
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
-      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      const safeFilename = `${String(doc.document_number || doc.document_type || 'document').replace(/[\\/:*?"<>|\r\n]+/g, '-')}.pdf`;
+
+      if (mode === 'open') {
+        if (previewTab && !previewTab.closed) {
+          previewTab.location.href = blobUrl;
+        } else {
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        }
+      } else {
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = safeFilename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (err) {
-      setActionErr(err.message);
+      if (previewTab && !previewTab.closed) {
+        previewTab.close();
+      }
+      const message = err.message || 'ไม่สามารถเปิดไฟล์เอกสาร PDF ได้';
+      setActionErr(message);
+      snackbar.error(message);
+    } finally {
+      setPdfBusyKey('');
     }
   }
 
@@ -510,15 +558,31 @@ function ApplicationDetailContent() {
                   </p>
                   <p className="mt-1 font-mono text-xs text-[#64748B]">{doc.document_number}</p>
                 </div>
-                <ActionButton
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={() => handleOpenPdf(doc.id)}
-                  className="mt-4 w-full"
-                >
-                  เปิด / ดาวน์โหลด PDF
-                </ActionButton>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <ActionButton
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    loading={pdfBusyKey === `${doc.id}:open`}
+                    disabled={Boolean(pdfBusyKey)}
+                    onClick={() => handlePdfAction(doc, 'open')}
+                    className="w-full"
+                  >
+                    เปิดดู PDF
+                  </ActionButton>
+                  <ActionButton
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    loading={pdfBusyKey === `${doc.id}:download`}
+                    disabled={Boolean(pdfBusyKey)}
+                    onClick={() => handlePdfAction(doc, 'download')}
+                    className="w-full"
+                  >
+                    <Download className="h-4 w-4" />
+                    ดาวน์โหลด
+                  </ActionButton>
+                </div>
               </div>
             ))}
           </div>

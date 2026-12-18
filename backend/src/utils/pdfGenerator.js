@@ -53,6 +53,16 @@ function renderPdfBuffer(buildFn) {
   });
 }
 
+function formatDateOnly(val) {
+  if (!val) return '-';
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? '-' : val.toISOString().slice(0, 10);
+  }
+  const str = String(val).trim();
+  if (!str) return '-';
+  return str.length >= 10 ? str.slice(0, 10) : str;
+}
+
 function drawSignatureBlock(doc, title, signerName, signatureUrl) {
   doc.moveDown(0.5);
   doc.fontSize(11).text(`${title}: ${signerName || '-'}`);
@@ -65,10 +75,47 @@ function drawSignatureBlock(doc, title, signerName, signatureUrl) {
       doc.fontSize(9).text('[ลงนามอิเล็กทรอนิกส์แล้ว]');
     }
   } else if (signatureUrl) {
-    doc.fontSize(9).text(`[ลงนามอิเล็กทรอนิกส์แล้ว: ${signatureUrl}]`);
+    doc.fontSize(9).text('[ลงนามอิเล็กทรอนิกส์แล้ว]');
   } else {
     doc.fontSize(9).text('[ยังไม่มีลายเซ็น]');
   }
+}
+
+function renderDocumentBuffer(docData) {
+  return renderPdfBuffer((doc) => {
+    doc.fontSize(16).text('วิทยาลัยเทคนิคชลบุรี (งานอาชีวศึกษาระบบทวิภาคี)', { align: 'center' });
+    doc.moveDown(0.2);
+    doc.fontSize(14).text(docData.titleTh, { align: 'center' });
+    doc.moveDown(0.6);
+
+    doc.fontSize(11).text(`เลขที่เอกสาร: ${docData.docNumber}`);
+    doc.text(`วันที่ออกเอกสาร: ${docData.issuedDate}`);
+    doc.text(`รหัสคำขอฝึกงาน: #${docData.applicationId}`);
+    doc.moveDown(0.5);
+
+    doc.fontSize(12).text('ข้อมูลนักเรียน/นักศึกษา', { underline: true });
+    doc.fontSize(11).text(`ชื่อ-นามสกุล: ${docData.studentName} (รหัส ${docData.studentCode})`);
+    doc.text(
+      `สาขาวิชา: ${docData.departmentName || '-'} | ห้องเรียน: ${docData.gradeLevel || ''} ${docData.roomName || ''}`
+    );
+    doc.text(
+      `ผู้ติดต่อฉุกเฉิน: ${docData.emergencyContactName || '-'} (${docData.emergencyContactPhone || '-'})`
+    );
+    doc.text(`ที่อยู่ผู้ปกครอง: ${docData.parentAddress || '-'}`);
+    doc.moveDown(0.5);
+
+    doc.fontSize(12).text('ข้อมูลสถานประกอบการและระยะเวลาฝึกงาน', { underline: true });
+    doc.fontSize(11).text(`สถานประกอบการ: ${docData.companyName || '-'}`);
+    doc.text(`ตำแหน่งที่รับ: ${docData.postingTitle || '-'}`);
+    doc.text(`สถานที่ปฏิบัติงาน: ${docData.workLocation || '-'}`);
+    doc.text(`ระยะเวลาฝึกงาน: ${docData.startDate} ถึง ${docData.endDate}`);
+    doc.moveDown(0.5);
+
+    doc.fontSize(12).text('การลงนามรับรองอิเล็กทรอนิกส์', { underline: true });
+    for (const s of docData.signers) {
+      drawSignatureBlock(doc, s.label, s.name, s.url);
+    }
+  });
 }
 
 const DOCUMENT_TEMPLATES = [
@@ -118,35 +165,25 @@ async function generateAllApplicationDocuments(ctx) {
 
     const signers = tpl.signers(ctx);
 
-    const buffer = await renderPdfBuffer((doc) => {
-      doc.fontSize(16).text('วิทยาลัยเทคนิคชลบุรี (งานอาชีวศึกษาระบบทวิภาคี)', { align: 'center' });
-      doc.moveDown(0.2);
-      doc.fontSize(14).text(tpl.titleTh, { align: 'center' });
-      doc.moveDown(0.6);
-
-      doc.fontSize(11).text(`เลขที่เอกสาร: ${docNumber}`);
-      doc.text(`วันที่ออกเอกสาร: ${issuedAtIso.slice(0, 10)}`);
-      doc.text(`รหัสคำขอฝึกงาน: #${ctx.application.id}`);
-      doc.moveDown(0.5);
-
-      doc.fontSize(12).text('ข้อมูลนักเรียน/นักศึกษา', { underline: true });
-      doc.fontSize(11).text(`ชื่อ-นามสกุล: ${ctx.student.full_name} (รหัส ${ctx.student.student_code})`);
-      doc.text(`สาขาวิชา: ${ctx.student.department_name || '-'} | ห้องเรียน: ${ctx.student.grade_level || ''} ${ctx.student.room_name || ''}`);
-      doc.text(`ผู้ติดต่อฉุกเฉิน: ${ctx.application.emergency_contact_name} (${ctx.application.emergency_contact_phone})`);
-      doc.text(`ที่อยู่ผู้ปกครอง: ${ctx.application.parent_address}`);
-      doc.moveDown(0.5);
-
-      doc.fontSize(12).text('ข้อมูลสถานประกอบการและระยะเวลาฝึกงาน', { underline: true });
-      doc.fontSize(11).text(`สถานประกอบการ: ${ctx.company.company_name}`);
-      doc.text(`ตำแหน่งที่รับ: ${ctx.posting.title}`);
-      doc.text(`สถานที่ปฏิบัติงาน: ${ctx.posting.work_location}`);
-      doc.text(`ระยะเวลาฝึกงาน: ${ctx.application.internship_start_date} ถึง ${ctx.application.internship_end_date}`);
-      doc.moveDown(0.5);
-
-      doc.fontSize(12).text('การลงนามรับรองอิเล็กทรอนิกส์', { underline: true });
-      for (const s of signers) {
-        drawSignatureBlock(doc, s.label, s.name, s.url);
-      }
+    const buffer = await renderDocumentBuffer({
+      titleTh: tpl.titleTh,
+      docNumber,
+      issuedDate: formatDateOnly(issuedAtIso),
+      applicationId: ctx.application.id,
+      studentName: ctx.student.full_name,
+      studentCode: ctx.student.student_code,
+      departmentName: ctx.student.department_name,
+      gradeLevel: ctx.student.grade_level,
+      roomName: ctx.student.room_name,
+      emergencyContactName: ctx.application.emergency_contact_name,
+      emergencyContactPhone: ctx.application.emergency_contact_phone,
+      parentAddress: ctx.application.parent_address,
+      companyName: ctx.company.company_name,
+      postingTitle: ctx.posting.title,
+      workLocation: ctx.posting.work_location,
+      startDate: formatDateOnly(ctx.application.internship_start_date),
+      endDate: formatDateOnly(ctx.application.internship_end_date),
+      signers,
     });
 
     const saved = await saveFile('documents', buffer, '.pdf');
@@ -164,15 +201,21 @@ async function generateAllApplicationDocuments(ctx) {
           student_code: ctx.student.student_code,
           full_name: ctx.student.full_name,
           department_name: ctx.student.department_name,
+          grade_level: ctx.student.grade_level || '',
+          room_name: ctx.student.room_name || '',
         },
+        emergency_contact_name: ctx.application.emergency_contact_name || '',
+        emergency_contact_phone: ctx.application.emergency_contact_phone || '',
+        parent_address: ctx.application.parent_address || '',
         company: {
           id: ctx.company.id,
           company_name: ctx.company.company_name,
           address: ctx.company.address,
         },
         posting_title: ctx.posting.title,
-        internship_start_date: ctx.application.internship_start_date,
-        internship_end_date: ctx.application.internship_end_date,
+        work_location: ctx.posting.work_location || '',
+        internship_start_date: formatDateOnly(ctx.application.internship_start_date),
+        internship_end_date: formatDateOnly(ctx.application.internship_end_date),
         signers,
       }),
     });
@@ -181,6 +224,53 @@ async function generateAllApplicationDocuments(ctx) {
   return results;
 }
 
+function parseSnapshot(snapshotJson) {
+  if (!snapshotJson) return {};
+  if (typeof snapshotJson === 'object') return snapshotJson;
+  try {
+    const parsed = JSON.parse(String(snapshotJson));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_err) {
+    return {};
+  }
+}
+
+/**
+ * Regenerates a PDF buffer on the fly from stored snapshot_json + application row
+ * when the local/ephemeral file on disk is no longer present.
+ */
+async function generatePdfBufferFromSnapshot(docRow, application = {}) {
+  const snapshot = parseSnapshot(docRow?.snapshot_json);
+  const docType = docRow?.document_type || snapshot.document_type;
+  const tpl = DOCUMENT_TEMPLATES.find((item) => item.type === docType);
+
+  const studentSnap = snapshot.student || {};
+  const companySnap = snapshot.company || {};
+  const signers = Array.isArray(snapshot.signers) ? snapshot.signers : [];
+
+  return renderDocumentBuffer({
+    titleTh: tpl ? tpl.titleTh : 'เอกสารฝึกงานออนไลน์',
+    docNumber: docRow?.document_number || snapshot.document_number || '-',
+    issuedDate: formatDateOnly(docRow?.issued_at || snapshot.issued_at),
+    applicationId: docRow?.application_id || snapshot.application_id || application.id || '-',
+    studentName: studentSnap.full_name || application.student_name || '-',
+    studentCode: studentSnap.student_code || application.student_code || '-',
+    departmentName: studentSnap.department_name || application.department_name || '-',
+    gradeLevel: studentSnap.grade_level || application.grade_level || '',
+    roomName: studentSnap.room_name || application.room_name || '',
+    emergencyContactName: snapshot.emergency_contact_name || application.emergency_contact_name || '-',
+    emergencyContactPhone: snapshot.emergency_contact_phone || application.emergency_contact_phone || '-',
+    parentAddress: snapshot.parent_address || application.parent_address || '-',
+    companyName: companySnap.company_name || application.company_name || '-',
+    postingTitle: snapshot.posting_title || application.posting_title || '-',
+    workLocation: snapshot.work_location || application.work_location || '-',
+    startDate: formatDateOnly(snapshot.internship_start_date || application.internship_start_date),
+    endDate: formatDateOnly(snapshot.internship_end_date || application.internship_end_date),
+    signers,
+  });
+}
+
 module.exports = {
   generateAllApplicationDocuments,
+  generatePdfBufferFromSnapshot,
 };
