@@ -209,7 +209,7 @@ export function FeedbackProvider() {
                 }}
                 transition={enter}
                 style={{ originY: 1 }}
-                className={`pointer-events-auto relative overflow-hidden rounded-2xl border bg-white p-3.5 shadow-xl ${meta.border}`}
+                className={`pointer-events-auto relative overflow-hidden rounded-2xl border bg-white/95 p-3.5 shadow-2xl backdrop-blur-md ${meta.border}`}
               >
                 <div className="flex items-start gap-3">
                   <span

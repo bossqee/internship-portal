@@ -6,15 +6,20 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { spring, useTempoTransition } from '@animate-ui/react/utils/motion';
 import {
+  AlertTriangle,
   BellRing,
-  ChevronDown,
   CheckCheck,
+  CheckCircle2,
+  ChevronDown,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
   Search,
+  Sparkles,
   UserCircle2,
   X,
+  XCircle,
 } from 'lucide-react';
 import { Bell } from '@/components/animate-ui/icons/bell';
 import BrandLogo from '@/components/BrandLogo';
@@ -33,6 +38,60 @@ import { apiFetch } from '@/lib/api';
 import { getPushStatus, subscribeToPush, unsubscribeFromPush } from '@/lib/push';
 import { ROLE_META } from '@/lib/constants';
 
+function formatRelativeThai(dateStr) {
+  if (!dateStr) return '';
+  const normalized = String(dateStr).includes('T')
+    ? String(dateStr)
+    : String(dateStr).replace(' ', 'T');
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return String(dateStr);
+
+  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (diffSec < 60) return 'เมื่อสักครู่';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} นาทีที่แล้ว`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} ชม. ที่แล้ว`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay === 1) return 'เมื่อวาน';
+  if (diffDay < 7) return `${diffDay} วันที่แล้ว`;
+  return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+}
+
+function getNotifStyle(rawTitle) {
+  const title = String(rawTitle || '');
+  if (/ไม่อนุมัติ|ไม่ผ่าน|ไม่ได้ตอบรับ/.test(title)) {
+    return {
+      Icon: XCircle,
+      iconBg: 'bg-red-100 text-red-600',
+      bar: 'bg-red-500',
+      snackType: 'error',
+    };
+  }
+  if (/แก้ไข|ส่งกลับ|ปรับปรุง/.test(title)) {
+    return {
+      Icon: AlertTriangle,
+      iconBg: 'bg-amber-100 text-amber-600',
+      bar: 'bg-amber-500',
+      snackType: 'warning',
+    };
+  }
+  if (/อนุมัติ|ตอบรับ|ผ่าน|ยืนยันแล้ว|เรียบร้อย/.test(title)) {
+    return {
+      Icon: CheckCircle2,
+      iconBg: 'bg-emerald-100 text-emerald-600',
+      bar: 'bg-emerald-500',
+      snackType: 'success',
+    };
+  }
+  return {
+    Icon: FileText,
+    iconBg: 'bg-[#CCFBF1] text-[#006B5E]',
+    bar: 'bg-[#006B5E]',
+    snackType: 'info',
+  };
+}
+
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -40,6 +99,7 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [notifTab, setNotifTab] = useState('all');
   const [pushState, setPushState] = useState({ supported: false, permission: 'default', subscribed: false });
   const [pushBusy, setPushBusy] = useState(false);
   const highlightTransition = useTempoTransition(spring.highlight);
@@ -69,6 +129,20 @@ export default function Navbar() {
       getPushStatus().then(setPushState).catch(() => {});
     }
   }, [fetchNotifications, user]);
+
+  useEffect(() => {
+    if (!user || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
+    function handleSwMessage(event) {
+      if (event.data?.type !== 'PUSH_RECEIVED') return;
+      const payload = event.data.payload || {};
+      const style = getNotifStyle(payload.title);
+      const cleanTitle = String(payload.title || 'แจ้งเตือนระบบฝึกงาน').replace(/^[✅⚠️❌🔔📋]\s*/, '');
+      snackbar[style.snackType](payload.body || '', cleanTitle, 6000);
+      fetchNotifications(true);
+    }
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+  }, [user, fetchNotifications]);
 
   async function refreshPushStatus() {
     const next = await getPushStatus();
@@ -222,73 +296,162 @@ export default function Navbar() {
                   ) : null}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80 rounded-2xl border-[#CBD5E1] bg-white p-0 text-[#0F172A] shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5">
-                  <div>
-                    <p className="font-display text-sm font-semibold text-[#0F172A]">การแจ้งเตือน</p>
-                    <p className="text-[11px] text-[#64748B]">ยังไม่อ่าน {unreadCount} รายการ</p>
-                  </div>
-                  {unreadCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={markAllRead}
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-[#006B5E] transition-colors hover:bg-[#EDF5F3]"
-                    >
-                      <CheckCheck className="h-3.5 w-3.5" />
-                      อ่านทั้งหมด
-                    </button>
-                  ) : null}
-                </div>
-                <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto p-1">
-                  {notifLoading && notifications.length === 0 ? (
-                    <div className="space-y-2 p-3">
-                      <div className="h-10 animate-pulse rounded-lg bg-[#E2EFEC]/80" />
-                      <div className="h-10 animate-pulse rounded-lg bg-[#E2EFEC]/80" />
+              <DropdownMenuContent
+                align="end"
+                className="w-[340px] overflow-hidden rounded-2xl border-[#CBD5E1]/90 bg-white p-0 text-[#0F172A] shadow-2xl sm:w-[390px]"
+              >
+                {/* Gradient Header */}
+                <div className="bg-gradient-to-r from-[#006B5E] to-[#0F766E] px-4 py-3 text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-sm font-semibold">การแจ้งเตือน</span>
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                        {unreadCount} ใหม่
+                      </span>
                     </div>
-                  ) : notifications.length === 0 ? (
-                    <p className="px-3 py-6 text-center text-xs text-[#64748B]">ยังไม่มีการแจ้งเตือนในขณะนี้</p>
-                  ) : (
-                    notifications.slice(0, 12).map((n) => (
-                      <DropdownMenuItem
-                        key={n.id}
-                        onSelect={() => markRead(n)}
-                        className={`flex cursor-pointer flex-col items-start gap-1 rounded-xl px-3 py-2.5 text-left ${
-                          n.is_read ? 'text-[#334155]' : 'bg-[#EDF5F3]/80 text-[#0F172A]'
-                        }`}
+                    {unreadCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={markAllRead}
+                        className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-white/25"
                       >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[#0F172A]">{n.title}</span>
-                          {!n.is_read ? <span className="h-2 w-2 shrink-0 rounded-full bg-[#C2410C]" /> : null}
-                        </div>
-                        <p className="line-clamp-2 text-xs leading-relaxed text-[#334155]">{n.message}</p>
-                        <span className="font-mono text-[10px] text-[#64748B]">{n.created_at}</span>
-                      </DropdownMenuItem>
-                    ))
-                  )}
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        อ่านทั้งหมด
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
-                {/* Web Push Bar */}
-                <div className="border-t border-slate-100 bg-[#F4F8F7]/80 px-3.5 py-2.5">
+                {/* Filter Tabs */}
+                <div className="flex items-center gap-1.5 border-b border-slate-200/70 bg-[#F4F8F7] px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setNotifTab('all')}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      notifTab === 'all'
+                        ? 'bg-[#006B5E] text-white shadow-sm'
+                        : 'text-[#475569] hover:bg-white hover:text-[#006B5E]'
+                    }`}
+                  >
+                    ทั้งหมด ({notifications.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotifTab('unread')}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      notifTab === 'unread'
+                        ? 'bg-[#006B5E] text-white shadow-sm'
+                        : 'text-[#475569] hover:bg-white hover:text-[#006B5E]'
+                    }`}
+                  >
+                    ยังไม่อ่าน ({unreadCount})
+                  </button>
+                </div>
+
+                {/* Notification Items */}
+                <div className="max-h-80 space-y-1 overflow-y-auto p-2">
+                  {notifLoading && notifications.length === 0 ? (
+                    <div className="space-y-2 p-2">
+                      <div className="h-14 animate-pulse rounded-xl bg-[#E2EFEC]/80" />
+                      <div className="h-14 animate-pulse rounded-xl bg-[#E2EFEC]/80" />
+                    </div>
+                  ) : (() => {
+                    const visibleNotifs =
+                      notifTab === 'unread'
+                        ? notifications.filter((n) => !n.is_read)
+                        : notifications;
+                    if (visibleNotifs.length === 0) {
+                      return (
+                        <div className="flex flex-col items-center justify-center px-4 py-8 text-center">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EDF5F3] text-[#006B5E]">
+                            {notifTab === 'unread' ? (
+                              <CheckCheck className="h-5 w-5" />
+                            ) : (
+                              <BellRing className="h-5 w-5" />
+                            )}
+                          </span>
+                          <p className="mt-2.5 text-xs font-semibold text-[#0F172A]">
+                            {notifTab === 'unread'
+                              ? 'อ่านครบทั้งหมดแล้ว'
+                              : 'ยังไม่มีการแจ้งเตือนในขณะนี้'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#64748B]">
+                            เมื่อมีการอัปเดตสถานะคำขอ ระบบจะแจ้งเตือนที่นี่ทันที
+                          </p>
+                        </div>
+                      );
+                    }
+                    return visibleNotifs.slice(0, 15).map((n) => {
+                      const style = getNotifStyle(n.title);
+                      const NotifIcon = style.Icon;
+                      return (
+                        <DropdownMenuItem
+                          key={n.id}
+                          onSelect={() => markRead(n)}
+                          className={`relative flex cursor-pointer items-start gap-3 overflow-hidden rounded-xl p-2.5 text-left transition-colors ${
+                            n.is_read
+                              ? 'bg-white text-[#334155] hover:bg-slate-50'
+                              : 'bg-[#EDF5F3]/75 text-[#0F172A] hover:bg-[#EDF5F3]'
+                          }`}
+                        >
+                          {!n.is_read ? (
+                            <span
+                              className={`absolute inset-y-2 left-0 w-1 rounded-r-full ${style.bar}`}
+                            />
+                          ) : null}
+                          <span
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${style.iconBg}`}
+                          >
+                            <NotifIcon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="line-clamp-1 text-xs font-bold text-[#0F172A]">
+                                {n.title}
+                              </span>
+                              <span className="shrink-0 text-[10px] font-medium text-[#64748B]">
+                                {formatRelativeThai(n.created_at)}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#475569]">
+                              {n.message}
+                            </p>
+                          </div>
+                        </DropdownMenuItem>
+                      );
+                    });
+                  })()}
+                </div>
+
+                {/* Web Push Toggle Card */}
+                <div className="border-t border-slate-200/80 bg-[#F4F8F7]/90 p-3">
                   {!pushState.supported ? (
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-center text-[11px] text-[#64748B]">
                       เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือนบนหน้าจอ
                     </p>
                   ) : pushState.permission === 'denied' ? (
-                    <p className="text-[11px] text-[#B45309]">
+                    <p className="text-center text-[11px] font-medium text-[#B45309]">
                       ถูกบล็อกแจ้งเตือน — กรุณาเปิดสิทธิ์ในการตั้งค่าไซต์ของเบราว์เซอร์
                     </p>
                   ) : pushState.subscribed ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#006B5E]">
-                        <BellRing className="h-3.5 w-3.5" />
-                        แจ้งเตือนบนอุปกรณ์: เปิดอยู่
-                      </span>
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#006B5E]/20 bg-white px-3 py-2 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#CCFBF1] text-[#006B5E]">
+                          <Sparkles className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="leading-tight">
+                          <p className="text-[11px] font-bold text-[#006B5E]">
+                            แจ้งเตือนบนหน้าจอ: เปิดอยู่
+                          </p>
+                          <p className="text-[10px] text-[#64748B]">รับแจ้งเตือนทันทีแม้อยู่หน้าอื่น</p>
+                        </div>
+                      </div>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           disabled={pushBusy}
                           onClick={handleTestPush}
-                          className="rounded-lg border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#006B5E] hover:bg-[#EDF5F3] disabled:opacity-50"
+                          className="rounded-lg bg-[#006B5E] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#008575] disabled:opacity-50"
                         >
                           ทดสอบ
                         </button>
@@ -296,7 +459,7 @@ export default function Navbar() {
                           type="button"
                           disabled={pushBusy}
                           onClick={handleDisablePush}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#64748B] hover:bg-slate-100 disabled:opacity-50"
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#64748B] transition-colors hover:bg-slate-100 disabled:opacity-50"
                         >
                           ปิด
                         </button>
@@ -307,10 +470,12 @@ export default function Navbar() {
                       type="button"
                       disabled={pushBusy}
                       onClick={handleEnablePush}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#006B5E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#008575] disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#006B5E] to-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-60"
                     >
-                      <BellRing className="h-3.5 w-3.5" />
-                      <span>{pushBusy ? 'กำลังเปิดใช้งาน...' : 'เปิดแจ้งเตือนบนหน้าจอ (คอม/มือถือ)'}</span>
+                      <BellRing className="h-4 w-4" />
+                      <span>
+                        {pushBusy ? 'กำลังเปิดใช้งาน...' : 'เปิดแจ้งเตือนบนหน้าจอ (คอม/มือถือ)'}
+                      </span>
                     </button>
                   )}
                 </div>

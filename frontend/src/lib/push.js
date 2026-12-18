@@ -28,6 +28,9 @@ export async function getPushStatus() {
   }
   try {
     const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+    if (reg) {
+      reg.update().catch(() => {});
+    }
     const sub = reg ? await reg.pushManager.getSubscription() : null;
     return {
       supported: true,

@@ -6,6 +6,11 @@ self.addEventListener('push', (event) => {
     icon: '/ctc-logo.png',
     badge: '/ctc-logo.png',
     tag: 'ctc-internship',
+    timestamp: Date.now(),
+    actions: [
+      { action: 'open', title: 'ดูรายละเอียด' },
+      { action: 'dismiss', title: 'ปิด' },
+    ],
   };
 
   if (event.data) {
@@ -17,20 +22,40 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  event.waitUntil(
+  const showAndNotify = Promise.all([
     self.registration.showNotification(data.title, {
       body: data.body,
       icon: data.icon || '/ctc-logo.png',
       badge: data.badge || '/ctc-logo.png',
       tag: data.tag || 'ctc-internship',
       renotify: true,
+      timestamp: data.timestamp || Date.now(),
+      vibrate: [100, 50, 100],
+      actions: data.actions || [
+        { action: 'open', title: 'ดูรายละเอียด' },
+        { action: 'dismiss', title: 'ปิด' },
+      ],
+      requireInteraction: false,
       data: { url: data.url || '/' },
-    })
-  );
+    }),
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin)) {
+          client.postMessage({ type: 'PUSH_RECEIVED', payload: data });
+        }
+      }
+    }),
+  ]);
+
+  event.waitUntil(showAndNotify);
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  if (event.action === 'dismiss') {
+    return;
+  }
+
   const targetUrl = new URL(event.notification.data?.url || '/', self.location.origin).href;
 
   event.waitUntil(

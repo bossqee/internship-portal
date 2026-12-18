@@ -25,6 +25,16 @@ async function getWebPush() {
   return webpushInstance;
 }
 
+function formatPushTitle(rawTitle) {
+  const title = String(rawTitle || 'แจ้งเตือนระบบฝึกงาน').trim();
+  if (/^[✅⚠️❌🔔📋]/.test(title)) return title;
+  if (/ไม่อนุมัติ|ไม่ผ่าน|ไม่ได้ตอบรับ/.test(title)) return `❌ ${title}`;
+  if (/แก้ไข|ส่งกลับ|ปรับปรุง/.test(title)) return `⚠️ ${title}`;
+  if (/อนุมัติ|ตอบรับ|ผ่าน|ยืนยันแล้ว|เรียบร้อย/.test(title)) return `✅ ${title}`;
+  if (/ทดสอบ/.test(title)) return `🔔 ${title}`;
+  return `📋 ${title}`;
+}
+
 async function ensurePushTable() {
   if (tableEnsured) return;
   await pool.query(`
@@ -68,12 +78,17 @@ async function sendPushToUsers(userIds, payload = {}) {
     }
 
     const bodyJson = JSON.stringify({
-      title: payload.title || 'แจ้งเตือนระบบฝึกงาน',
+      title: formatPushTitle(payload.title),
       body: payload.body || '',
       url: payload.url || '/',
       icon: payload.icon || '/ctc-logo.png',
       badge: payload.badge || '/ctc-logo.png',
       tag: payload.tag || 'ctc-internship',
+      timestamp: Date.now(),
+      actions: payload.actions || [
+        { action: 'open', title: 'ดูรายละเอียด' },
+        { action: 'dismiss', title: 'ปิด' },
+      ],
     });
 
     const results = await Promise.allSettled(
