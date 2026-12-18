@@ -1,9 +1,29 @@
-const webpush = require('web-push');
 const config = require('../config/env');
 const { pool } = require('../config/db');
 
+let webpushInstance = null;
 let vapidConfigured = false;
 let tableEnsured = false;
+
+function isPushConfigured() {
+  return Boolean(config.webPush?.publicKey && config.webPush?.privateKey);
+}
+
+async function getWebPush() {
+  if (!webpushInstance) {
+    const imported = await import('web-push');
+    webpushInstance = imported.default || imported;
+  }
+  if (!vapidConfigured && isPushConfigured()) {
+    webpushInstance.setVapidDetails(
+      config.webPush.subject || 'mailto:dve@ctc.ac.th',
+      config.webPush.publicKey,
+      config.webPush.privateKey
+    );
+    vapidConfigured = true;
+  }
+  return webpushInstance;
+}
 
 async function ensurePushTable() {
   if (tableEnsured) return;
@@ -26,30 +46,16 @@ async function ensurePushTable() {
   tableEnsured = true;
 }
 
-function isPushConfigured() {
-  return Boolean(config.webPush?.publicKey && config.webPush?.privateKey);
-}
-
-function ensureVapidConfigured() {
-  if (vapidConfigured) return true;
-  if (!isPushConfigured()) return false;
-  webpush.setVapidDetails(
-    config.webPush.subject || 'mailto:dve@ctc.ac.th',
-    config.webPush.publicKey,
-    config.webPush.privateKey
-  );
-  vapidConfigured = true;
-  return true;
-}
-
 async function sendPushToUsers(userIds, payload = {}) {
   const uniqueIds = [...new Set((userIds || []).map(Number).filter((id) => id > 0))];
-  if (!uniqueIds.length || !ensureVapidConfigured()) {
+  if (!uniqueIds.length || !isPushConfigured()) {
     return { sent: 0, failed: 0, removed: 0, skipped: true };
   }
 
   try {
     await ensurePushTable();
+    const webpush = await getWebPush();
+
     const [subs] = await pool.query(
       `SELECT id, endpoint, p256dh, auth
        FROM push_subscriptions
